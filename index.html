@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ClickStorm - Eth OS</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background-color: #94aed1;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .window {
+      background-color: #ececec;
+      border: 2px solid #000;
+      box-shadow: 4px 4px #444;
+      width: 440px;
+      margin: 20px;
+    }
+    .title-bar {
+      background: linear-gradient(to right, #c0c0c0, #e0e0e0);
+      color: #000;
+      padding: 8px 10px;
+      font-weight: bold;
+      border-bottom: 2px solid #000;
+      font-size: 16px;
+    }
+    .content {
+      padding: 20px;
+      text-align: center;
+    }
+    .game-area {
+      width: 100%;
+      height: 300px;
+      background-color: #fff;
+      border: 2px solid #000;
+      position: relative;
+      overflow: hidden;
+      margin-top: 15px;
+    }
+    .target {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      position: absolute;
+      cursor: pointer;
+      animation: pop 0.3s ease-out;
+    }
+    @keyframes pop {
+      from { transform: scale(0); }
+      to { transform: scale(1); }
+    }
+    .real-target {
+      background-color: red;
+    }
+    .fake-target {
+      background-color: #222;
+    }
+    .btn {
+      margin-top: 15px;
+      padding: 10px 20px;
+      background-color: #c0c0c0;
+      border: 2px solid #000;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 15px;
+    }
+    .modal {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+    }
+    .modal-box {
+      background-color: #fff;
+      padding: 30px;
+      border: 2px solid #000;
+      box-shadow: 4px 4px #333;
+      text-align: center;
+    }
+    #playerNameInput {
+      padding: 10px;
+      font-size: 16px;
+      margin-top: 10px;
+      width: 250px;
+    }
+    .status {
+      font-weight: bold;
+      font-size: 18px;
+      margin-bottom: 10px;
+    }
+    .player-display {
+      font-size: 16px;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<img src="https://i.postimg.cc/Pfws872f/20250731-0141-Abstract-Face-Logo-remix-01k1eqt58jemvvgpsd62e50ps9.png" alt="Logo" style="width: 80px; margin-bottom: 10px; filter: drop-shadow(0px 0px 6px #00000055);">
+  <p style="max-width: 600px; text-align: center; font-size: 15px; color: #1d1d1d; margin: 10px 0 30px; line-height: 1.6; background-color: #f1f1f1; padding: 12px 18px; border: 2px solid #000; box-shadow: 2px 2px #888;">
+  🕹️ <strong>ClickStorm</strong> is a fast-paced reaction game where you must click as many red dots as possible in <strong>15 seconds</strong>.<br>
+  Beware of black dots – they deduct points! After the timer ends, spin the <strong>Multiplier</strong> to boost your score up to <strong>10x</strong>.<br>
+  Play smart, aim fast, and top the charts!
+</p>
+  <div id="playerModal" class="modal">
+    <div class="modal-box">
+      <h3>👤 Enter your player name:</h3>
+      <input id="playerNameInput" type="text" placeholder="Your name..." onkeydown="checkName(event)" autofocus />
+      <br><br>
+      <button class="btn" onclick="submitPlayerName()">Enter</button>
+    </div>
+  </div>
+
+  <div id="playerDisplay" class="player-display"></div>
+
+  <div style="display: flex; gap: 40px; flex-wrap: wrap; justify-content: center;">
+    <div class="window">
+      <div class="title-bar">ClickStorm Game</div>
+      <div class="content">
+        <div id="gameStatus" class="status">Score: 0 | Time: 15s</div>
+        <div class="game-area" id="gameArea"></div>
+        <button class="btn" id="startBtn" onclick="startGame()" disabled>Start Game</button>
+      </div>
+    </div>
+
+    <div class="window">
+      <div class="title-bar">✨ Multiplier Panel</div>
+      <div class="content">
+        <div id="multiplier" class="status">Multiplier: -</div>
+        <button class="btn" onclick="animateMultiplier()">🎲 Try Your Luck</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="status" id="finalScore">🎮 Waiting to start the game...</div>
+
+  <audio id="clickSound" src="https://www.soundjay.com/button/beep-07.wav" preload="auto"></audio>
+  <audio id="multiplierSound" src="https://www.soundjay.com/button/beep-06.wav" preload="auto"></audio>
+
+  <script>
+    let score = 0;
+    let timeLeft = 15;
+    let hasPlayed = false;
+    let hasUsedMultiplier = false;
+    let playerName = "";
+    let gameInterval, timerInterval;
+
+    const gameStatus = document.getElementById("gameStatus");
+    const gameArea = document.getElementById("gameArea");
+    const startBtn = document.getElementById("startBtn");
+    const multiplierDisplay = document.getElementById("multiplier");
+    const finalScore = document.getElementById("finalScore");
+    const playerModal = document.getElementById("playerModal");
+    const playerNameInput = document.getElementById("playerNameInput");
+    const playerDisplay = document.getElementById("playerDisplay");
+    const clickSound = document.getElementById("clickSound");
+    const multiplierSound = document.getElementById("multiplierSound");
+
+    function checkName(e) {
+      if (e.key === 'Enter') {
+        submitPlayerName();
+      }
+    }
+
+    function submitPlayerName() {
+      playerName = playerNameInput.value.trim();
+      if (playerName.length > 0) {
+        playerModal.style.display = 'none';
+        startBtn.disabled = false;
+        playerDisplay.textContent = `👤 Player: ${playerName}`;
+      }
+    }
+
+    function updateGameStatus() {
+      gameStatus.textContent = `Score: ${score} | Time: ${timeLeft}s`;
+    }
+
+    function spawnTarget() {
+      const isFake = Math.random() < 0.3;
+      const dot = document.createElement("div");
+      dot.classList.add("target");
+      dot.classList.add(isFake ? "fake-target" : "real-target");
+
+      const x = Math.random() * (gameArea.clientWidth - 40);
+      const y = Math.random() * (gameArea.clientHeight - 40);
+      dot.style.left = `${x}px`;
+      dot.style.top = `${y}px`;
+
+      dot.onclick = () => {
+        clickSound.play();
+        if (isFake) {
+          score = Math.max(score - 1, 0);
+        } else {
+          score++;
+        }
+        gameArea.removeChild(dot);
+        updateGameStatus();
+      };
+
+      gameArea.appendChild(dot);
+
+      setTimeout(() => {
+        if (gameArea.contains(dot)) {
+          gameArea.removeChild(dot);
+        }
+      }, 500);
+    }
+
+    function startGame() {
+      if (hasPlayed || playerName === "") return;
+      hasPlayed = true;
+      startBtn.disabled = true;
+      updateGameStatus();
+
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        updateGameStatus();
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          clearInterval(gameInterval);
+          startBtn.textContent = "Time's Up";
+          finalScore.textContent = `🎯 ${playerName} | Final Score: ${score}`;
+        }
+      }, 1000);
+
+      gameInterval = setInterval(() => {
+        spawnTarget();
+      }, 330);
+    }
+
+    function animateMultiplier() {
+      if (score === 0 || hasUsedMultiplier) return;
+
+      multiplierSound.play();
+      let count = 0;
+      const maxFrames = 40;
+      const interval = setInterval(() => {
+        const temp = Math.floor(Math.random() * 10) + 1;
+        multiplierDisplay.textContent = `Multiplier: ${temp}x`;
+        count++;
+        if (count >= maxFrames) {
+          clearInterval(interval);
+          const finalMult = Math.floor(Math.random() * 10) + 1;
+          score *= finalMult;
+          hasUsedMultiplier = true;
+          multiplierDisplay.textContent = `Multiplier: ${finalMult}x!`;
+          finalScore.textContent = `🔥 ${playerName} | New Score: ${score}`;
+          updateGameStatus();
+        }
+      }, 80);
+    }
+  </script>
+<div style="position: fixed; bottom: 10px; left: 10px; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: bold; color: #222; background: #ececec; padding: 6px 10px; border: 2px solid #000; box-shadow: 2px 2px #555; border-radius: 4px;">
+  <img src="https://i.postimg.cc/j5M5Y4TR/win95-user.png" alt="user icon" style="width: 20px; height: 20px;">
+  @barissoneth
+</div>
+</body>
+</html>
